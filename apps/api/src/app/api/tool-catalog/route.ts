@@ -4,7 +4,7 @@ import { corsJson, corsPreflight } from "@/lib/cors";
 import { toolCatalogIngestSchema, toolCatalogFullNameUpdatesIngestSchema } from "@/types/news.types";
 import {
   getActiveToolCatalog,
-  insertPendingToolCatalog,
+  insertToolCatalog,
   upsertToolVersions,
 } from "@/services/toolCatalogRepository";
 
@@ -29,9 +29,8 @@ export async function GET(): Promise<Response> {
 
 // POST /api/tool-catalog — Bearer. 루틴(리서처/작성 에이전트)이 대상 key 목록에 없는
 // 새 도구·모델을 발견했을 때, 코드 배포 없이 최소 정보(key/name/vendor/category)만으로
-// 스스로 후보 등록한다. 항상 status=pending_review로만 들어가고, 기존 key는 이 경로로
-// 절대 수정되지 않는다(insertPendingToolCatalog 참조) — 사람이 검수해 active로 승격하고
-// blurb/links를 채우기 전까지는 "내 도구" 화면에 노출되지 않는다.
+// 스스로 등록한다. status=active로 바로 들어가 다음 조회부터 "내 도구" 화면에 노출되고,
+// 기존 key는 이 경로로 절대 수정되지 않는다(insertToolCatalog 참조).
 export async function POST(req: Request): Promise<Response> {
   if (!verifyBearer(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   let body: unknown;
@@ -48,7 +47,7 @@ export async function POST(req: Request): Promise<Response> {
     );
   }
   try {
-    const inserted = await insertPendingToolCatalog(parsed.data.entries);
+    const inserted = await insertToolCatalog(parsed.data.entries);
     return NextResponse.json({ ok: true, inserted });
   } catch (err) {
     return NextResponse.json(

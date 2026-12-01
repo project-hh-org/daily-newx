@@ -134,10 +134,10 @@ source_name: hn-algolia|github-releases|arxiv|official-blog|blog|news. score 0~1
     --data @/tmp/tool-updates-payload.json
   ```
   (updates가 비어있지 않을 때만 POST. 6번과 같은 방식으로 실패 시 1회 재시도.)
-  - `tool_key`가 카탈로그에 아직 없어도(7-2에서 후보 등록만 하고 아직 승인 전이어도) 이 POST는 그대로 진행한다 — `tool_updates` 테이블은 `tool_key`에 외래키 제약이 없어 실패하지 않는다. 다만 사람이 승인(status=active)하기 전까지는 "내 도구" 화면에 노출되지 않는다(정상 동작).
+  - `tool_key`가 카탈로그에 아직 없어도(7-2에서 등록하기 전이어도) 이 POST는 그대로 진행한다 — `tool_updates` 테이블은 `tool_key`에 외래키 제약이 없어 실패하지 않는다. 7-2에서 등록하면 바로 "내 도구" 화면에 노출된다.
 
 ## 7-2. 새 도구 카탈로그 후보 자동 등록 (DB 이관, 2026-07-27부터)
-목적: 리서치 번들에 예시 목록 밖의 새 도구·모델(예: Moonshot AI Kimi, Zhipu/Z.ai GLM)이 있으면, 코드 배포·사람 개입 없이 스스로 후보로 등록해 다음날부터는 사람이 검수 후 승인만 하면 되게 한다.
+목적: 리서치 번들에 예시 목록 밖의 새 도구·모델(예: Moonshot AI Kimi, Zhipu/Z.ai GLM)이 있으면, 코드 배포·사람 개입 없이 스스로 등록해 바로 "내 도구" 화면에 노출되게 한다.
 1. 현재 활성 카탈로그 조회: `curl -s https://daily-newx.vercel.app/api/tool-catalog` (Bearer 불필요, 공개 GET) → `catalog[].key` 집합을 만든다.
 2. `research.tool_updates`에 등장한 `tool_key` 중 이 집합에 없는 것을 추린다. 오타·기존 key의 표기 차이(예: "gpt4" vs "gpt")로 보이면 새로 만들지 말고 기존 key로 맞춰 쓴다 — **진짜로 새로운 도구/랩일 때만** 새 key로 취급한다.
 3. 새 도구마다 리서치 번들의 snippet에서 확인되는 사실만으로 최소 정보를 만든다: `{ key(kebab-case), name, vendor, category: "model"|"coding", blurb(1문장, 확인 안 되면 빈 문자열), links(공식 링크가 snippet에 명시된 것만, 없으면 빈 배열 — 링크를 지어내지 않는다) }`.
@@ -148,7 +148,7 @@ source_name: hn-algolia|github-releases|arxiv|official-blog|blog|news. score 0~1
      -H "Content-Type: application/json" \
      --data @/tmp/tool-catalog-payload.json
    ```
-   이 POST는 항상 `status: pending_review`로만 저장되고, **이미 있는 key는 절대 덮어쓰지 않는다**(서버가 새 key 삽입만 허용) — 실수로 기존 도구 정보를 훼손할 걱정 없이 안심하고 호출해도 된다. 실패해도 재시도하지 않는다(카탈로그 등록 실패가 오늘 발행 자체를 막을 정도로 중요하지 않다) — 원인만 9번 마지막 보고에 남긴다.
+   이 POST로 등록한 도구는 `status: active`로 저장돼 바로 "내 도구" 화면에 노출되고, **이미 있는 key는 절대 덮어쓰지 않는다**(서버가 새 key 삽입만 허용) — 실수로 기존 도구 정보를 훼손할 걱정 없이 안심하고 호출해도 된다. 실패해도 재시도하지 않는다(카탈로그 등록 실패가 오늘 발행 자체를 막을 정도로 중요하지 않다) — 원인만 9번 마지막 보고에 남긴다.
 
 ## 7-3. 버전 이력(full_name) 기록 (2026-08-12부터, tool_catalog_versions 테이블)
 목적: tool_key를 브랜드 단위로 통일하면서(예: "GPT-5.6" 소식도 key는 `gpt`) key 자체에서는 버전이 사라진다. 이걸 보존하기 위해 브랜드(key)마다 버전 이력을 별도 테이블에 쌓는다 — **한 브랜드가 여러 버전을 동시에 낼 수 있으므로**(예: Claude Opus 5·Claude Sonnet 5가 같은 날 둘 다 유효) 최신 버전 하나로 덮어쓰지 않고 계속 누적한다.
@@ -180,6 +180,6 @@ source_name: hn-algolia|github-releases|arxiv|official-blog|blog|news. score 0~1
 2. 리서치 번들 조회 성공 여부(404 재시도 몇 번 했는지), `partial` 여부, 스윕 A~H 반영 여부(간단히).
 3. daily-news / tool-updates POST 각각의 상태코드.
 4. notify 호출 상태(성공/already_notified/실패).
-5. 7-2에서 새로 등록한 카탈로그 후보가 있으면 `key`와 상태코드(예: "신규 후보 kimi, glm — pending_review 등록 200"). 없으면 "신규 후보 없음".
+5. 7-2에서 새로 등록한 카탈로그 후보가 있으면 `key`와 상태코드(예: "신규 도구 kimi, glm — active 등록 200"). 없으면 "신규 후보 없음".
 6. 7-3에서 full_name을 갱신한 key가 있으면 `key: full_name` 목록(예: "gpt: GPT-5.7"). 없으면 "버전 갱신 없음".
 7. 실패한 게 있으면 원인 한 줄.

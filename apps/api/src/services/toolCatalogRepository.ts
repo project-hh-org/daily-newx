@@ -42,10 +42,11 @@ export async function getActiveToolCatalog(): Promise<unknown[]> {
   });
 }
 
-// 루틴 전용 삽입 — 이미 있는 key는 절대 덮어쓰지 않는다(ignoreDuplicates: true = ON CONFLICT DO NOTHING).
-// 사람이 curate한 active 항목을, 에이전트가 실수로 얇은 pending 내용으로 갈아치우는 사고를 원천 차단한다.
-// 그래서 이 함수로는 "새 key 추가"만 가능하고 "기존 key 수정"은 절대 불가능하다.
-export async function insertPendingToolCatalog(
+// 루틴 전용 삽입 — 발행 중 새로 발견한 도구를 바로 active로 넣어 "내 도구" 화면에 노출한다.
+// 이미 있는 key는 절대 덮어쓰지 않는다(ignoreDuplicates: true = ON CONFLICT DO NOTHING).
+// 사람이 curate한 항목을 에이전트가 얇은 내용으로 갈아치우는 사고를 막기 위해,
+// 이 함수로는 "새 key 추가"만 가능하고 "기존 key 수정"은 불가능하다.
+export async function insertToolCatalog(
   entries: readonly ToolCatalogEntry[],
 ): Promise<number> {
   if (entries.length === 0) return 0;
@@ -57,7 +58,7 @@ export async function insertPendingToolCatalog(
     category: e.category,
     blurb: e.blurb,
     links: e.links,
-    status: "pending_review" as const,
+    status: "active" as const,
   }));
   const { error, count } = await supabase
     .from("tool_catalog")
@@ -70,7 +71,7 @@ export async function insertPendingToolCatalog(
 // - 이미 있는 조합이면 last_seen만 오늘로 갱신(first_seen은 보존).
 // - 처음 보는 조합이면 first_seen=last_seen=오늘로 새 행 삽입.
 // - tool_key가 tool_catalog에 없으면(FK 위반) 조용히 건너뛴다 — 신규 등록은 반드시
-//   insertPendingToolCatalog(POST)를 거쳐야 하고, 이 함수는 순수 버전 갱신 전용이다.
+//   insertToolCatalog(POST)를 거쳐야 하고, 이 함수는 순수 버전 갱신 전용이다.
 // name/vendor/blurb/links 등 tool_catalog 본 행은 절대 건드리지 않는다.
 export async function upsertToolVersions(
   updates: readonly ToolCatalogFullNameUpdate[],

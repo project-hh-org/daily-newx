@@ -174,7 +174,7 @@ export type PublishedIssuePayload = {
 // ── 도구 카탈로그("내 도구" 화면의 선택 대상 목록, DB 이관) ──────────────
 // 2026-07-27: apps/reader/src/lib/toolCatalog.ts 하드코딩 배열을 DB로 이관.
 // 목적: 루틴이 목록에 없는 새 도구(예: Moonshot AI Kimi)를 발견하면 코드 배포 없이
-// 스스로 후보(status=pending_review)로 등록할 수 있게 하기 위함.
+// 스스로 등록할 수 있게 하기 위함(2026-12-01부터 등록 즉시 status=active).
 export const toolCategorySchema = z.enum(["model", "coding"]);
 export type ToolCategory = z.infer<typeof toolCategorySchema>;
 
@@ -184,8 +184,8 @@ export const toolLinkSchema = z.object({
 });
 export type ToolLink = z.infer<typeof toolLinkSchema>;
 
-// 루틴이 새 도구를 등록할 때 쓰는 입력 — 최소 정보만 필수(blurb/links는 비어도 됨,
-// 실제 화면 노출을 위한 큐레이션은 사람이 status를 active로 바꾸며 채운다).
+// 루틴이 새 도구를 등록할 때 쓰는 입력 — 최소 정보만 필수(blurb/links는 비어도 됨).
+// 등록 즉시 active로 노출되므로 blurb/links는 사람이 나중에 보강할 수 있다.
 export const toolCatalogEntryIngestSchema = z.object({
   key: z.string().min(1).regex(/^[a-z0-9-]+$/, "key는 소문자·숫자·하이픈만(kebab-case)"),
   name: z.string().min(1),
