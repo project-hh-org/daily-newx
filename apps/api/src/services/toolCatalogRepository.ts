@@ -1,5 +1,9 @@
 import { getServiceClient } from "@/services/supabase";
-import type { ToolCatalogEntry, ToolCatalogFullNameUpdate } from "@/types/news.types";
+import type {
+  ToolCatalogEntry,
+  ToolCatalogFullNameUpdate,
+  ToolCatalogReviewDecision,
+} from "@/types/news.types";
 
 type CatalogRow = {
   key: string;
@@ -120,4 +124,61 @@ export async function upsertToolVersions(
   }
 
   return { updated, skipped };
+}
+
+// 루틴 전용 pending 목록 — 오래된 것부터 limit개. 발행 에이전트가 검사 대상으로 쓴다.
+export async function getPendingToolCatalog(limit: number): Promise<{
+  pending: unknown[];
+  remaining: number;
+}> {
+  const supabase = getServiceClient();
+  const { data, error, count } = await supabase
+    .from("tool_catalog")
+    .select("key, name, vendor, category, blurb, links, created_at", { count: "exact" })
+    .eq("status", "pending_review")
+    .order("created_at", { ascending: true })
+    .limit(limit);
+  if (error) throw new Error("tool_catalog pending 조회 실패: " + error.message);
+  const pending = data ?? [];
+  return { pending, remaining: Math.max((count ?? 0) - pending.length, 0) };
+}
+
+// 루틴 전용 pending 검사 반영 — status가 pending_review인 행만 바꾼다.
+// 이미 active/rejected인 행(사람이 정리했거나 이전 검사에서 처리된 행)은 건드리지 않는다.
+export async function applyToolCatalogReview(
+  decisions: readonly ToolCatalogReviewDecision[],
+): Promise<{ approved: string[]; rejected: string[]; skipped: string[] }> {
+  const approved: string[] = [];
+  const rejected: string[] = [];
+  const skipped: string[] = [];
+  const supabase = getServiceClient();
+  const reviewedAt = new Date().toISOString();
+
+  for (const d of decisions) {
+    const patch: Record<string, unknown> = {
+      status: d.decision === "approve" ? "active" : "rejected",
+      review_note: d.reason,
+      reviewed_at: reviewedAt,
+    };
+    if (d.decision === "approve") {
+      if (d.name !== undefined) patch.name = d.name;
+      if (d.blurb !== undefined) patch.blurb = d.blurb;
+      if (d.links !== undefined) patch.links = d.links;
+    }
+    const { data, error } = await supabase
+      .from("tool_catalog")
+      .update(patch)
+      .eq("key", d.key)
+      .eq("status", "pending_review")
+      .select("key");
+    if (error) throw new Error(`tool_catalog 검사 반영 실패(${d.key}): ` + error.message);
+    if ((data ?? []).length === 0) {
+      skipped.push(d.key);
+    } else if (d.decision === "approve") {
+      approved.push(d.key);
+    } else {
+      rejected.push(d.key);
+    }
+  }
+  return { approved, rejected, skipped };
 }

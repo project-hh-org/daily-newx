@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { toolCatalogEntryIngestSchema, toolCatalogIngestSchema } from "@/types/news.types";
+import {
+  toolCatalogEntryIngestSchema,
+  toolCatalogIngestSchema,
+  toolCatalogReviewIngestSchema,
+} from "@/types/news.types";
 
 const validEntry = {
   key: "kimi",
@@ -61,5 +65,46 @@ describe("toolCatalogIngestSchema", () => {
       entries: [validEntry, { ...validEntry, key: "glm", name: "GLM", vendor: "Zhipu/Z.ai" }],
     });
     expect(parsed.success).toBe(true);
+  });
+});
+
+describe("toolCatalogReviewIngestSchema", () => {
+  it("승인(보강 포함)과 제외를 함께 통과시킨다", () => {
+    const parsed = toolCatalogReviewIngestSchema.safeParse({
+      decisions: [
+        {
+          key: "glm",
+          decision: "approve",
+          reason: "Z.ai 공식 API·오픈 가중치 제공 모델",
+          blurb: "Z.ai의 오픈 가중치 LLM 모델군.",
+          links: [{ label: "GitHub", url: "https://github.com/zai-org" }],
+        },
+        { key: "agent-framework", decision: "reject", reason: "에이전트 개발 라이브러리라 내 도구 대상 아님" },
+      ],
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it("reason이 없으면 거부한다", () => {
+    const parsed = toolCatalogReviewIngestSchema.safeParse({
+      decisions: [{ key: "glm", decision: "approve" }],
+    });
+    expect(parsed.success).toBe(false);
+  });
+
+  it("decision이 approve/reject 외의 값이면 거부한다", () => {
+    const parsed = toolCatalogReviewIngestSchema.safeParse({
+      decisions: [{ key: "glm", decision: "pending", reason: "보류" }],
+    });
+    expect(parsed.success).toBe(false);
+  });
+
+  it("links에 http(s)가 아닌 URL이 있으면 거부한다", () => {
+    const parsed = toolCatalogReviewIngestSchema.safeParse({
+      decisions: [
+        { key: "glm", decision: "approve", reason: "ok", links: [{ label: "x", url: "javascript:alert(1)" }] },
+      ],
+    });
+    expect(parsed.success).toBe(false);
   });
 });

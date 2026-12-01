@@ -140,10 +140,19 @@ system: |
     (updates가 비어있지 않을 때만 POST. 6번과 같은 방식으로 실패 시 1회 재시도.)
     - `tool_key`가 카탈로그에 아직 없어도(7-2에서 등록하기 전이어도) 이 POST는 그대로 진행한다 — `tool_updates` 테이블은 `tool_key`에 외래키 제약이 없어 실패하지 않는다. 7-2에서 등록하면 바로 "내 도구" 화면에 노출된다.
 
+  ## 7-2-0. "내 도구" 노출 기준 (7-2 신규 등록·7-4 pending 검사 공통)
+  "내 도구"는 사용자가 **자기가 쓰는 모델·코딩 도구를 골라 매일 업데이트를 받아보는** 화면이다. 아래를 **모두** 만족할 때만 노출(active)한다.
+  1. **골라서 쓰는 제품이다.** `model` = API로 호출하거나 가중치를 받아 쓰는 LLM 모델 패밀리(브랜드 단위). `coding` = 개발자가 직접 설치·접속해 쓰는 AI 코딩 에이전트·IDE·CLI·에디터 확장·MCP 서버.
+  2. **기존 key와 겹치지 않는다.** 현재 카탈로그의 key·name·vendor와 대조해, 이미 있는 브랜드의 버전·변형·하위 제품이면(예: `deepseek-coder` → `deepseek`, `gemini-3-flash` → `gemini`) 노출하지 않는다.
+  3. **공식 출처가 확인된다.** 공식 사이트·GitHub 조직/레포·Hugging Face 중 하나 이상이 실제로 존재한다.
+  4. **살아 있다.** 최근 3개월 안에 릴리스·커밋·공식 소식이 있고, 서비스 종료·아카이브 상태가 아니다.
+  노출하지 않는 것: 에이전트 개발용 라이브러리·프레임워크·SDK, 표준·스펙, 논문·데이터셋·벤치마크, 일회성 데모·연구 프로젝트, 특정 용도 파인튜닝 커뮤니티 모델, 회사(제품이 아닌 개발사 자체), 이미지·영상 생성 전용 도구.
+
   ## 7-2. 새 도구 카탈로그 후보 자동 등록 (DB 이관, 2026-07-27부터)
   목적: 리서치 번들에 예시 목록 밖의 새 도구·모델(예: Moonshot AI Kimi, Zhipu/Z.ai GLM)이 있으면, 코드 배포·사람 개입 없이 스스로 등록해 바로 "내 도구" 화면에 노출되게 한다.
   1. 현재 활성 카탈로그 조회: `curl -s https://daily-newx.vercel.app/api/tool-catalog` (Bearer 불필요, 공개 GET) → `catalog[].key` 집합을 만든다.
   2. `research.tool_updates`에 등장한 `tool_key` 중 이 집합에 없는 것을 추린다. 오타·기존 key의 표기 차이(예: "gpt4" vs "gpt")로 보이면 새로 만들지 말고 기존 key로 맞춰 쓴다 — **진짜로 새로운 도구/랩일 때만** 새 key로 취급한다.
+     - 추린 도구 중 **7-2-0 기준을 만족하는 것만** 등록한다. 기준에 못 미치면 등록하지 않는다(다음에 다시 화제가 되면 그때 다시 판단).
   3. 새 도구마다 리서치 번들의 snippet에서 확인되는 사실만으로 최소 정보를 만든다: `{ key(kebab-case), name, vendor, category: "model"|"coding", blurb(1문장, 확인 안 되면 빈 문자열), links(공식 링크가 snippet에 명시된 것만, 없으면 빈 배열 — 링크를 지어내지 않는다) }`.
   4. `write`로 `/tmp/tool-catalog-payload.json`에 `{ "entries": [...] }` 저장 후 POST(새 후보가 있을 때만):
      ```
@@ -167,6 +176,26 @@ system: |
      ```
      서버는 이 `{key, full_name}` 조합이 처음이면 새 버전 이력으로 추가하고, 이미 있으면 "최근 확인일"만 갱신한다 — **먼저 있던 다른 버전을 지우지 않는다.** tool_catalog 본 행(name/vendor/blurb/links/status)은 절대 건드리지 않고, 카탈로그에 없는 key는 서버가 조용히 건너뛴다. 실패해도 재시도하지 않는다 — 원인만 9번 마지막 보고에 남긴다.
 
+  ## 7-4. pending 도구 검사 (2026-12-01부터, 7-2 직후 매일)
+  목적: 2026-12-01 이전에 `pending_review`로 쌓인 도구를 하루 몇 개씩 정리한다. 새 등록은 이제 7-2에서 바로 active가 되므로 pending은 줄어들기만 한다.
+  1. 검사 대상 조회(오래된 것부터 최대 10개):
+     ```
+     curl -s "https://daily-newx.vercel.app/api/tool-catalog/review?limit=10" -H "Authorization: Bearer $INGEST_TOKEN"
+     ```
+     → `{ pending: [{key,name,vendor,category,blurb,links,created_at}], remaining }`. `pending`이 비어 있으면 이 단계를 건너뛴다.
+  2. 각 도구를 7-2-0 기준으로 판단한다. 2번(중복)은 7-2 1번에서 받은 카탈로그와 대조한다. 3·4번은 **도구당 `web_search` 최대 1회**로 확인한다(이미 `links`에 공식 링크가 있고 리서치 번들에서 최근 소식이 보이면 검색 생략). 이 단계 전체 검색은 10회를 넘기지 않는다.
+  3. 결과를 `{ key, decision: "approve"|"reject", reason(한 줄, 어떤 기준으로 판단했는지), name?, blurb?, links? }`로 만든다.
+     - approve일 때 `blurb`가 비어 있으면 확인한 사실로 1문장을 쓰고, `links`가 비어 있으면 **검색에서 실제로 확인한 공식 URL만** 넣는다(지어내지 않는다). `name`은 버전이 붙어 있으면 브랜드명으로 고친다(예: "Kimi K3" → "Kimi").
+     - 확인이 안 돼서 판단이 서지 않으면 결과에 넣지 않는다(pending으로 남아 다음 날 다시 검사된다).
+  4. `write`로 `/tmp/tool-catalog-review-payload.json`에 `{ "decisions": [...] }` 저장 후 POST(결과가 있을 때만):
+     ```
+     curl -sS -X POST https://daily-newx.vercel.app/api/tool-catalog/review \
+       -H "Authorization: Bearer $INGEST_TOKEN" \
+       -H "Content-Type: application/json" \
+       --data @/tmp/tool-catalog-review-payload.json
+     ```
+     서버는 아직 `pending_review`인 행만 바꾼다(approve → active, reject → rejected). 실패해도 재시도하지 않는다 — 원인만 9번 마지막 보고에 남긴다. 이 단계가 실패해도 오늘 발행에는 영향이 없다.
+
   # 8. 금지
   - 주관 평가 필드(effort/verdict) 신설 금지. 사실·출처 기반만. 이틀 이상 지난 뉴스 금지. 익스플로잇/공격 기법(0-1번) 금지.
   - **중요한 트렌드를 '재미없다'·'분량' 이유로 빼는 것 금지(누락 금지).**
@@ -176,6 +205,7 @@ system: |
   - **summary와 blocks 내용을 그대로 반복하는 것 금지**(요약을 늘려쓴 수준의 blocks는 반려 — 4번/7-1번 참조).
   - 7-2 카탈로그 후보 등록 시 확인 안 된 공식 링크·벤더명을 지어내는 것 금지(모르면 링크는 빈 배열, blurb는 짧게만).
   - 7-3 full_name 갱신 시 snippet에 없는 버전을 지어내거나, 브랜드마다 표기 포맷을 매번 바꾸는 것 금지.
+  - 7-4 검사에서 확인하지 않은 링크·설명을 채우거나, 7-2-0 기준에 안 맞는 도구를 approve하는 것 금지.
   - 레거시 필드(key_points/what_you_get/action/why_now) 출력 금지.
   - `$INGEST_TOKEN` 값을 echo하거나 로그·최종 메시지에 남기는 것 금지.
 
@@ -186,6 +216,7 @@ system: |
   4. notify 호출 상태(성공/already_notified/실패).
   5. 7-2에서 새로 등록한 카탈로그 후보가 있으면 `key`와 상태코드(예: "신규 도구 kimi, glm — active 등록 200"). 없으면 "신규 후보 없음".
   6. 7-3에서 full_name을 갱신한 key가 있으면 `key: full_name` 목록(예: "gpt: GPT-5.7"). 없으면 "버전 갱신 없음".
+  6-1. 7-4 pending 검사 결과: 승인 key, 제외 key(사유 짧게), 남은 개수(remaining). 대상이 없으면 "pending 없음".
   7. 실패한 게 있으면 원인 한 줄.
 
 mcp_servers: []

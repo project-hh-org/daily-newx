@@ -215,6 +215,24 @@ export const toolCatalogFullNameUpdatesIngestSchema = z.object({
   updates: z.array(toolCatalogFullNameUpdateSchema),
 });
 
+// pending 검사 결과 1건 — 발행 에이전트가 pending_review 행을 검사해 보낸다(2026-12-01).
+// approve: active로 바꾸고, name/blurb/links를 주면 함께 보강한다(검사 중 확인한 값).
+// reject: rejected로 바꿔 화면에 노출하지 않고 다음 검사 대상에서도 뺀다.
+// reason은 두 경우 모두 review_note로 남는다.
+export const toolCatalogReviewDecisionSchema = z.object({
+  key: z.string().min(1).regex(/^[a-z0-9-]+$/, "key는 소문자·숫자·하이픈만(kebab-case)"),
+  decision: z.enum(["approve", "reject"]),
+  reason: z.string().min(1),
+  name: z.string().min(1).optional(),
+  blurb: z.string().min(1).optional(),
+  links: z.array(toolLinkSchema).optional(),
+});
+export type ToolCatalogReviewDecision = z.infer<typeof toolCatalogReviewDecisionSchema>;
+
+export const toolCatalogReviewIngestSchema = z.object({
+  decisions: z.array(toolCatalogReviewDecisionSchema).max(50),
+});
+
 // 공개 읽기 응답(활성 카탈로그만) — status는 내부 필드라 응답엔 포함하지 않는다.
 // full_names: tool_catalog_versions을 last_seen 내림차순으로 모은 배열(모르면 빈 배열).
 export const toolCatalogPublicEntrySchema = z.object({
