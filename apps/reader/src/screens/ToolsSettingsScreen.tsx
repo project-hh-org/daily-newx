@@ -183,6 +183,12 @@ function ToolsSettingsForm({ initial, catalog }: FormProps): ReactElement {
 
   // 새로 고르면 선택 줄 끝(방금 고른 칩)이 보이게 스크롤한다. 해제할 땐 움직이지 않는다.
   const trayRef = useRef<ScrollView>(null);
+  // 선택 줄이 넘치는지(칩 전체 폭 > 보이는 폭). 다 보이면 펼칠 필요가 없어 펼치기 버튼을 끈다.
+  // 화살표는 숨길 때도 자리를 차지해 줄 폭이 바뀌지 않으므로 판정이 오가며 흔들리지 않는다.
+  const [trayViewW, setTrayViewW] = useState(0);
+  const [trayContentW, setTrayContentW] = useState(0);
+  const trayOverflows = trayViewW > 0 && trayContentW > trayViewW + 1;
+  const canToggle = sheetOpen || trayOverflows;
   const prevPickedCount = useRef(picked.length);
   useEffect(() => {
     if (picked.length > prevPickedCount.current) trayRef.current?.scrollToEnd({ animated: true });
@@ -346,6 +352,8 @@ function ToolsSettingsForm({ initial, catalog }: FormProps): ReactElement {
                 showsHorizontalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
                 accessibilityLabel="선택한 도구"
+                onLayout={(e) => setTrayViewW(e.nativeEvent.layout.width)}
+                onContentSizeChange={(w) => setTrayContentW(w)}
                 style={{ flex: 1 }}
                 contentContainerStyle={{ alignItems: "center", gap: 6 }}
               >
@@ -357,9 +365,12 @@ function ToolsSettingsForm({ initial, catalog }: FormProps): ReactElement {
             {picked.length > 0 ? (
               <Pressable
                 onPress={() => setSheet(!sheetOpen)}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: sheetOpen }}
-                accessibilityLabel={sheetOpen ? "선택한 도구 접기" : `선택한 도구 ${picked.length}개 펼치기`}
+                disabled={!canToggle}
+                accessibilityRole={canToggle ? "button" : "text"}
+                accessibilityState={canToggle ? { expanded: sheetOpen } : undefined}
+                accessibilityLabel={
+                  sheetOpen ? "선택한 도구 접기" : canToggle ? `선택한 도구 ${picked.length}개 펼치기` : `선택한 도구 ${picked.length}개`
+                }
                 hitSlop={{ top: 6, bottom: 6 }}
                 style={{
                   height: TRAY_HEIGHT,
@@ -370,7 +381,7 @@ function ToolsSettingsForm({ initial, catalog }: FormProps): ReactElement {
                   paddingLeft: space.sm,
                   borderLeftWidth: sheetOpen ? 0 : sizing.hairline,
                   borderLeftColor: c.rule,
-                  cursor: "pointer",
+                  cursor: canToggle ? "pointer" : "auto",
                 }}
               >
                 {sheetOpen ? (
@@ -381,7 +392,9 @@ function ToolsSettingsForm({ initial, catalog }: FormProps): ReactElement {
                     <Type variant="label" tone="ink">{String(picked.length)}</Type>
                   </View>
                 )}
-                <Chevron dir={sheetOpen ? "down" : "up"} color={c.ink} />
+                <View style={{ opacity: canToggle ? 1 : 0 }}>
+                  <Chevron dir={sheetOpen ? "down" : "up"} color={c.ink} />
+                </View>
               </Pressable>
             ) : null}
           </View>
