@@ -354,8 +354,9 @@ function ToolsSettingsForm({ initial, catalog }: FormProps): ReactElement {
                 accessibilityLabel="선택한 도구"
                 onLayout={(e) => setTrayViewW(e.nativeEvent.layout.width)}
                 onContentSizeChange={(w) => setTrayContentW(w)}
-                style={{ flex: 1 }}
-                contentContainerStyle={{ alignItems: "center", gap: 6 }}
+                // 왼쪽은 컬럼 여백까지 넓혀 칩이 화면 가장자리에서 잘리게 한다. 쉴 때 첫 칩은 저장 버튼과 같은 선.
+                style={{ flex: 1, marginLeft: -space.xl }}
+                contentContainerStyle={{ alignItems: "center", gap: 6, paddingLeft: space.xl }}
               >
                 {picked.map((t) => (
                   <TrayChip key={t.key} label={t.name} onPress={() => toggle(t.key)} />
