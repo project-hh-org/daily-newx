@@ -89,6 +89,7 @@ web_search 도구로 아래 **스윕 A~H를 전부 수행**한다. 하나라도 
   - tldr로 한 줄 훅. blocks를 글마다 다르게(문단·소제목·불릿·표·숫자·용어풀이·인용·연표 등). 첫 항목(headline, position 1)은 그날의 리드.
   - 어려운 용어는 definition 블록으로 풀어 일반 독자도 팔로업되게.
   - **기간·가격 변경은 timeline 또는 table 블록으로** 언제까지/얼마인지 한눈에 보이게.
+  - timeline 사건 링크: 그 사건을 다룬 지난 브리핑 기사가 있으면 article_id(그 기사 id, 제목·날짜가 딱 맞을 때만), 없으면 그 사건을 보도한 원문 url. 오늘 기사 자체의 사건이나 확인 안 되는 건 둘 다 생략 — 지어내지 않는다.
 - 출처 유형 다양화. entities·tags 풍부(팔로업·타임라인·키워드의 근간).
 
 # 3. 출처 검증
@@ -103,7 +104,7 @@ web_search 도구로 아래 **스윕 A~H를 전부 수행**한다. 하나라도 
 필수: category, position, title, summary, source_url, source_name, score, source_published_at.
 - summary: 카드·목록용 짧은 요약(2~4문장). 본문 전체를 여기 넣지 말 것.
 - **blocks: 본문을 자유 블록 배열로.** 단순 소식은 문단 1~2개, 풍부한 건 다양한 블록으로. 고정 틀 강제 없음. 매 글 똑같은 구성 금지.
-  타입: paragraph{text} / heading{text} / bullets{label,items} / numbered{label,items} / quote{text,cite} / stat{value,label} / callout{label,text} / definition{term,text} / table{headers,rows} / timeline{events:[{date,text}]} / prosCons{pros,cons} / code{code,lang} / embed{url,title,provider} / image{url,alt,caption,credit} / divider{}.
+  타입: paragraph{text} / heading{text} / bullets{label,items} / numbered{label,items} / quote{text,cite} / stat{value,label} / callout{label,text} / definition{term,text} / table{headers,rows} / timeline{events:[{date,text,article_id?,url?}]} / prosCons{pros,cons} / code{code,lang} / embed{url,title,provider} / image{url,alt,caption,credit} / divider{}.
   - image·embed는 출처가 공식 제공/공개한 것만, image는 credit 필수. 불확실하면 넣지 말 것.
   - 보안 글의 code/블록도 0번 준수.
 category: headline | release | paper | community | business (DB enum과 일치, 반드시 이 중 하나).

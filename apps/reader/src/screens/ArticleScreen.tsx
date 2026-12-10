@@ -81,7 +81,7 @@ export function ArticleScreen({ id }: Props): ReactElement {
       </Pressable>
 
       {a.blocks.length > 0 ? (
-        <ArticleBlocks blocks={a.blocks} />
+        <ArticleBlocks blocks={a.blocks} currentId={a.id} />
       ) : (
         <>
           <Bullets label="핵심 포인트" points={a.key_points} />

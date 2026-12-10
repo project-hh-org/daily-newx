@@ -1,10 +1,23 @@
 import { getServiceClient } from "@/services/supabase";
 import type { IngestPayload, IngestResult, PublishedIssuePayload } from "@/types/news.types";
+import { collectTimelineArticleIds, dropUnknownTimelineArticleIds } from "@/services/timelineLinks";
 
 // 멱등 upsert: 호는 issue_date 기준, 항목은 (issue_date, source_url) 기준.
 export async function upsertIssue(payload: IngestPayload): Promise<IngestResult> {
   const supabase = getServiceClient();
-  const { issue, items } = payload;
+  const { issue } = payload;
+
+  // timeline 사건 링크가 실제 기사인지 확인하고, 없는 기사를 가리키면 링크만 뺀다.
+  const linkedIds = collectTimelineArticleIds(payload.items);
+  let items = payload.items;
+  if (linkedIds.length > 0) {
+    const { data: found, error: linkError } = await supabase
+      .from("daily_items")
+      .select("id")
+      .in("id", linkedIds);
+    if (linkError) throw new Error("timeline 링크 확인 실패: " + linkError.message);
+    items = dropUnknownTimelineArticleIds(items, new Set((found ?? []).map((r) => r.id as string)));
+  }
 
   const { error: issueError } = await supabase
     .from("daily_issues")

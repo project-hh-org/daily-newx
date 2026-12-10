@@ -77,7 +77,16 @@ export const blockSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("timeline"),
     events: z
-      .array(z.object({ date: z.string().nullable().default(null), text: z.string().min(1) }))
+      .array(
+        z.object({
+          date: z.string().nullable().default(null),
+          text: z.string().min(1),
+          // 눌렀을 때 갈 곳(선택). 우리 기사면 article_id, 아니면 그 사건을 보도한 원문 url.
+          // 형식이 틀리면 게시 전체를 막지 않고 링크만 버린다.
+          article_id: z.string().uuid().nullable().default(null).catch(null),
+          url: z.string().url().startsWith("http").nullable().default(null).catch(null),
+        }),
+      )
       .min(1),
   }),
   z.object({

@@ -78,7 +78,15 @@ export const blockSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("timeline"),
     events: z
-      .array(z.object({ date: z.string().nullable().default(null), text: z.string() }))
+      .array(
+        z.object({
+          date: z.string().nullable().default(null),
+          text: z.string(),
+          // 눌렀을 때 갈 곳(선택): 우리 기사(article_id) 우선, 없으면 원문(url).
+          article_id: z.string().nullable().default(null).catch(null),
+          url: z.string().nullable().default(null).catch(null),
+        }),
+      )
       .default([]),
   }),
   z.object({

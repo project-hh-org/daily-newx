@@ -1,11 +1,15 @@
 import type { ReactElement } from "react";
 import { View, Image, Pressable, Linking, ScrollView } from "react-native";
+import { useRouter } from "expo-router";
 import type { Block } from "@/types/news.types";
 import { useColors, radius, space } from "@/lib/theme";
 import { Type } from "@/ui/Type";
+import { timelineEventTarget } from "@/lib/timelineLink";
 
 type Props = {
   blocks: readonly Block[];
+  /** 지금 보고 있는 기사 id — timeline 사건이 이 기사를 가리키면 링크로 만들지 않는다. */
+  currentId?: string;
 };
 
 const PRO_GREEN = "#2E7D5B";
@@ -30,8 +34,9 @@ function clean(arr: readonly string[]): string[] {
   return arr.filter((s) => s.trim().length > 0);
 }
 
-function BlockView({ block }: { block: Block }): ReactElement | null {
+function BlockView({ block, currentId }: { block: Block; currentId?: string }): ReactElement | null {
   const c = useColors();
+  const router = useRouter();
   switch (block.type) {
     case "heading":
       return (
@@ -282,18 +287,42 @@ function BlockView({ block }: { block: Block }): ReactElement | null {
       if (block.events.length === 0) return null;
       return (
         <View style={{ borderLeftWidth: 2, borderLeftColor: c.rule, paddingLeft: 14, gap: 10 }}>
-          {block.events.map((e, i) => (
-            <View key={i} style={{ gap: 2 }}>
-              {!!e.date && (
-                <Type variant="caption" tone="inkMuted">
-                  {e.date}
-                </Type>
-              )}
-              <Type variant="body" tone="inkSoft">
-                {e.text}
+          {block.events.map((e, i) => {
+            const target = timelineEventTarget(e, currentId);
+            const date = !!e.date && (
+              <Type variant="caption" tone="inkMuted">
+                {e.date}
               </Type>
-            </View>
-          ))}
+            );
+            if (target === null) {
+              return (
+                <View key={i} style={{ gap: 2 }}>
+                  {date}
+                  <Type variant="body" tone="inkSoft">
+                    {e.text}
+                  </Type>
+                </View>
+              );
+            }
+            // 우리 기사면 앱 안에서 이동(›), 원문이면 브라우저로(↗).
+            return (
+              <Pressable
+                key={i}
+                onPress={() =>
+                  target.kind === "article" ? router.push(`/article/${target.id}`) : openUrl(target.url)
+                }
+                accessibilityRole="link"
+                accessibilityHint={target.kind === "article" ? "관련 기사로 이동" : "원문 열기"}
+                hitSlop={4}
+                style={{ gap: 2, cursor: "pointer" }}
+              >
+                {date}
+                <Type variant="body" tone="accent">
+                  {`${e.text} ${target.kind === "article" ? "›" : "↗"}`}
+                </Type>
+              </Pressable>
+            );
+          })}
         </View>
       );
     }
@@ -319,12 +348,12 @@ function BlockView({ block }: { block: Block }): ReactElement | null {
 }
 
 /** 자유 본문 블록 렌더러 — 기사마다 다른 구성을 그린다. */
-export function ArticleBlocks({ blocks }: Props): ReactElement | null {
+export function ArticleBlocks({ blocks, currentId }: Props): ReactElement | null {
   if (blocks.length === 0) return null;
   return (
     <View style={{ marginTop: 14, gap: space.lg }}>
       {blocks.map((b, i) => (
-        <BlockView key={i} block={b} />
+        <BlockView key={i} block={b} currentId={currentId} />
       ))}
     </View>
   );

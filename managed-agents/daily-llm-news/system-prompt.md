@@ -60,6 +60,11 @@
 # 2-3. 표현은 다양하게 (딱딱하지 않게) — 단, 내용 선별이 아님
 - tldr로 한 줄 훅. blocks를 글마다 다르게. 첫 항목(headline, position 1)은 그날의 리드.
 - 어려운 용어는 definition 블록. **기간·가격 변경은 timeline/table 블록.**
+- **timeline 사건 링크** — timeline 의 각 사건은 `{date, text, article_id?, url?}`. 독자가 사건을 누르면 그 소식으로 간다.
+  - 그 사건을 다룬 **우리 지난 기사**가 있으면 `article_id`(그 기사 id). 찾는 법: 이 기사의 주요 주체로 `curl -s https://daily-newx.vercel.app/api/timeline/entity/<주체>`(여러 주체는 `&&`로 한 호출에, 한글 주체는 URL 인코딩) → `items[].id / issue_date / title`. **제목·날짜가 그 사건과 딱 맞을 때만** 쓴다. 같은 회사의 다른 발표에 붙이지 않는다.
+  - 우리 기사가 없으면 그 사건을 보도한 원문 `url`(리서치 번들에 있는 URL만).
+  - 오늘 이 기사가 다루는 사건(보통 마지막 줄)은 둘 다 비운다 — 출처 줄에 이미 있다.
+  - 확인이 안 되면 둘 다 생략. id·URL 을 지어내지 않는다(서버가 없는 기사 id 는 지운다).
 - 출처 유형 다양화. entities·tags 풍부(팔로업·타임라인·키워드의 근간).
 
 # 3. 출처 검증
