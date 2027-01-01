@@ -54,7 +54,8 @@ function computeETag(body: WidgetPayload): string {
 /**
  * GET /api/today — 위젯(iOS/Android)용 경량 페이로드.
  * 오늘 브리핑이 없으면 가장 최신 브리핑으로 폴백(is_today=false).
- * 상위 3건의 id·제목·출처만 담아 응답을 작게 유지한다.
+ * 그날 전체 기사의 id·제목·출처만(position 순) 담아 응답을 작게 유지한다.
+ * 위젯이 크기에 맞게 잘라 쓰고, 1건짜리 위젯의 "랜덤" 모드는 이 전체 목록에서 고른다.
  * id 는 위젯에서 아티클 상세로 딥링크할 때 사용(dailynewx://article/{id}).
  * 성공 응답만 CDN 캐시(위 SUCCESS_CACHE_CONTROL) — 404/500 은 캐시하지 않아 장애가 오래 박히지 않게 한다.
  * ETag/If-None-Match 지원: 캐시 만료 후 재검증해도 내용이 그대로면 바디 없이 304 만 응답한다.
@@ -76,7 +77,6 @@ export async function GET(request: Request): Promise<Response> {
     const items: WidgetItem[] = payload.items
       .slice()
       .sort((a, b) => a.position - b.position)
-      .slice(0, 3)
       .map((it) => ({ id: it.id, title: it.title, source_name: it.source_name }));
 
     const body: WidgetPayload = {
